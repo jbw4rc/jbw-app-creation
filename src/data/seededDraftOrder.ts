@@ -15,7 +15,7 @@ export interface DraftOrderSeed {
 
 export const SEEDED_DRAFT_ORDER: DraftOrderSeed = {
   "season": "2027",
-  "asOf": "2026-12-03T14:37:58.447Z",
+  "asOf": "2026-12-04T20:25:56.056Z",
   "source": "Tankathon (projected)",
   "order": {
     "SAC": 1,
@@ -29,7 +29,6 @@ export const SEEDED_DRAFT_ORDER: DraftOrderSeed = {
     "IND": 9,
     "PHX": 10,
     "TOR": 11,
-    "CHI": 12,
     "OKC": 13,
     "GSW": 14,
     "CLE": 15,
@@ -39,9 +38,9 @@ export const SEEDED_DRAFT_ORDER: DraftOrderSeed = {
     "DAL": 19,
     "ATL": 20,
     "BOS": 21,
-    "MIA": 22,
-    "MEM": 23,
-    "POR": 24,
+    "MEM": 22,
+    "DET": 23,
+    "POR": 25,
     "MIN": 26,
     "LAL": 27,
     "SAS": 29
