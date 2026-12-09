@@ -427,12 +427,17 @@ def aggregate_home_insurance(records, schema, options, deflator, state=None,
 
 class NfipOptions:
     def __init__(self, owner_occupied_only=False, primary_residence_only=False,
-                 min_year=None, max_year=None, keep_values=True):
+                 min_year=None, max_year=None, keep_values=True,
+                 align_to_cohort=True):
         self.owner_occupied_only = owner_occupied_only
         self.primary_residence_only = primary_residence_only
         self.min_year = min_year
         self.max_year = max_year
         self.keep_values = keep_values
+        # Fill any open end of the loss-year range from the years the IHP
+        # registrations cover, so "over the same period" is true by default.
+        self.align_to_cohort = align_to_cohort
+        self.aligned = False
 
     def describe(self):
         parts = []
@@ -441,8 +446,9 @@ class NfipOptions:
         if self.primary_residence_only:
             parts.append("primary residences only")
         if self.min_year or self.max_year:
-            parts.append("loss years %s-%s" % (self.min_year or "earliest",
-                                               self.max_year or "latest"))
+            parts.append("loss years %s-%s%s" % (
+                self.min_year or "earliest", self.max_year or "latest",
+                ", the years the registrations cover" if self.aligned else ""))
         return "; ".join(parts)
 
 

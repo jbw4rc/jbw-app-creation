@@ -94,7 +94,8 @@ records sit in that bucket.
 | --- | --- |
 | `--nfip-owner-occupied` | single-family / owner-occupied dwellings only — the closest analogue to an IHP owner-occupant, and the more honest comparison |
 | `--nfip-primary-residence` | primary residences only |
-| `--nfip-since` / `--nfip-until` | loss-year range (defaults to the declaration year range) |
+| `--nfip-since` / `--nfip-until` | loss-year range (defaults to the years the flood cohort's registrations cover, so the NFIP average is over the same period) |
+| `--nfip-all-years` | average every claim on file instead, back to 1978 |
 | `--match-buffer-days N` | widen each incident window when matching claims to a storm (default 3) |
 
 ### Speed

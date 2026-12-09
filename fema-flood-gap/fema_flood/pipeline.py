@@ -518,6 +518,7 @@ def build(client, options):
 
     # ---- NFIP claims -------------------------------------------------------
     if not options.skip_nfip:
+        _align_nfip_period(options, report)
         progress("Resolving NFIP schema...")
         nfip_schema = datasets.nfip_schema(client, options.nfip_version,
                                            options.nfip_dataset)
@@ -537,8 +538,15 @@ def build(client, options):
         report.nfip = analysis.aggregate_nfip(
             nfip_records, nfip_schema, options.nfip, options.deflator,
             state=options.state,
-            event_windows=decl_mod.event_windows(report.declarations,
-                                                 options.match_buffer_days),
+            # Only declarations that carry flood-cohort households get a window:
+            # those are the rows the per-event NFIP columns are shown for. An
+            # emergency (EM) declaration usually duplicates its storm's
+            # major-disaster (DR) window exactly, so matching against both made
+            # every such claim look ambiguous -- 4,746 of them in Georgia.
+            event_windows=decl_mod.event_windows(
+                {number: entry for number, entry in report.declarations.items()
+                 if report.ihp and number in report.ihp.by_disaster},
+                options.match_buffer_days),
             occupancy_codes=datasets.OWNER_OCCUPANCY_CODES)
 
     # ---- Public Assistance sheltering, state applicants --------------------
@@ -604,6 +612,16 @@ def _pull_public_assistance(client, options, report, disaster_years, allowed):
         pa_result = report.pa
         progress("  %d sheltering projects matched (state applicants), %s obligated"
                  % (pa_result.matched.projects, f"{pa_result.matched.total:,.0f}"))
+        if pa_result.not_fully_obligated:
+            unfunded = sum(p["whole_nominal"] - p["federal_nominal"]
+                           for p in pa_result.not_fully_obligated)
+            report.warnings.append(
+                "%d sheltering project(s) were left out of the Public Assistance "
+                "totals because their obligated federal share is below the 75%% "
+                "statutory minimum of project cost (often $0): they were never "
+                "fully funded, so the %s difference is unfunded cost, not a state "
+                "share. They are listed in the JSON output."
+                % (len(pa_result.not_fully_obligated), f"${unfunded:,.0f}"))
         profile = pa_mod.federal_ratio_profile(pa_result.federal_ratios)
         if profile and profile["reading"].startswith("federal-side"):
             report.warnings.append(
@@ -634,6 +652,31 @@ def _pull_public_assistance(client, options, report, disaster_years, allowed):
         report.warnings.append(
             "Public Assistance sheltering could not be pulled (%s); the IHP "
             "figures are unaffected." % exc)
+
+
+def _align_nfip_period(options, report):
+    """Compare claims from the same years the registrations cover.
+
+    NFIP claims run back to 1978; IHP registrations start in the early 2000s.
+    Averaging every claim on file against the registrations compares two
+    different periods, and in Georgia that understated the average paid claim
+    by about a sixth ($39,099 against $46,465 for the same years) while the
+    page said "over the same period". Any end of the loss-year range the
+    caller left open is filled from the flood cohort's declaration years.
+    """
+    nfip = options.nfip
+    if not nfip.align_to_cohort or not report.ihp:
+        return
+    years = sorted({year for bucket in report.ihp.by_disaster.values()
+                    for year in bucket.years if year})
+    if not years:
+        return
+    if nfip.min_year is None:
+        nfip.min_year = years[0]
+        nfip.aligned = True
+    if nfip.max_year is None:
+        nfip.max_year = years[-1]
+        nfip.aligned = True
 
 
 def _resolve_versions(client, options, report):

@@ -694,7 +694,11 @@ def page_payload(report):
         "cFederal": r["category_federal"],
     } for r in report.pa_rows()]
 
+    nfip_opts = report.options.nfip
     return {
+        "nfipPeriod": ([nfip_opts.min_year, nfip_opts.max_year]
+                       if report.nfip and (nfip_opts.min_year or nfip_opts.max_year)
+                       else None),
         "pa": pa_rows,
         "reviewNote": getattr(report.options, "review_note", None) or DEFAULT_REVIEW_NOTE,
         "homeInsurance": home,
@@ -1287,7 +1291,10 @@ PAGE_SCRIPT = """
        their year, claims by date of loss -- so the note says which. */
     var notes = {
       nfipMean: 'across ' + count(sum.nfip.paidClaims) + ' paid claims' +
-        (showingAllYears() ? '' : ' with a date of loss from ' + since + ' onward'),
+        (!showingAllYears() ? ' with a date of loss from ' + since + ' onward'
+         : (activePayload().nfipPeriod
+            ? ' with a date of loss ' + activePayload().nfipPeriod.join('\u2013') +
+              ', the years the registrations cover' : '')),
       ihpMean: 'across all ' + count(sum.households) + ' households in the flood cohort',
       aggregateGap: money(sum.gap) + ' per household across ' +
         count(sum.households) + ' households'

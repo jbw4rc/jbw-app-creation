@@ -55,6 +55,14 @@ NON_FEDERAL_BASES = {
 # what a true total-cost column looks like.
 DEFAULT_NON_FEDERAL_BASIS = "project-amount"
 
+# PA's federal share is never below 75% of eligible cost. A project whose
+# obligated federal share is less than that has not been (fully) funded --
+# often $0 against a cost estimate -- and whole-minus-federal would book the
+# unfunded remainder as the state's share. A live Georgia run did exactly
+# that: one $3.85m sheltering project with $0 federal obligated turned a
+# keyword floor into a "76.9% non-federal share".
+MIN_FEDERAL_SHARE = 0.745
+
 PA_APPLICANT_FIELDS = {
     "applicantId": ["applicantId"],
     "name": ["applicantName", "applicant", "name"],
@@ -193,6 +201,7 @@ class PaResult:
         self.categories = {}           # category code -> projects seen
         self.state_applicants = 0      # rows whose applicant classified as state
         self.skipped_non_housing = 0   # COVID and other non-housing incidents
+        self.not_fully_obligated = []  # matched projects left out of the totals
         self.federal_ratios = []       # federal / whole, per project
         self.by_disaster = {}
         self.matched = PaTotals()
@@ -223,6 +232,8 @@ class PaResult:
             "skipped_non_housing_incidents": self.skipped_non_housing,
             "non_federal_basis": self.options.non_federal_basis,
             "basis_caveat": self.options.basis_note(),
+            "excluded_not_fully_obligated": [
+                {k: v for k, v in p.items()} for p in self.not_fully_obligated],
             "federal_ratio_profile": federal_ratio_profile(self.federal_ratios),
         }
 
@@ -323,6 +334,16 @@ def aggregate(records, schema, options, deflator, names=None, state=None,
         if raw_total and raw_federal:
             result.federal_ratios.append(raw_federal / raw_total)
         title = schema.get(record, "title", "")
+
+        if raw_total and raw_federal / raw_total < MIN_FEDERAL_SHARE:
+            # Below the statutory federal minimum: unfunded, not state-funded.
+            if options.matches(title):
+                result.not_fully_obligated.append({
+                    "disaster_number": disaster_number, "year": year,
+                    "applicant_id": applicant_id, "applicant": name or "",
+                    "title": title, "whole_nominal": raw_total,
+                    "federal_nominal": raw_federal})
+            continue
 
         bucket = result.bucket(disaster_number)
         bucket.category.add(total, federal)

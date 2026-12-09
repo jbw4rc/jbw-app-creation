@@ -184,6 +184,9 @@ def _add_report_args(parser):
                       help="restrict claims to primary residences")
     nfip.add_argument("--nfip-since", type=int, help="earliest NFIP year of loss")
     nfip.add_argument("--nfip-until", type=int, help="latest NFIP year of loss")
+    nfip.add_argument("--nfip-all-years", action="store_true",
+                      help="average every claim on file instead of only the "
+                           "loss years the registrations cover")
     nfip.add_argument("--match-buffer-days", type=int, default=3,
                       help="days to widen each incident window when matching "
                            "claims to a declaration (default: %(default)s)")
@@ -280,7 +283,7 @@ def build_options(args, state):
         owner_occupied_only=args.nfip_owner_occupied,
         primary_residence_only=args.nfip_primary_residence,
         min_year=args.nfip_since, max_year=args.nfip_until,
-        keep_values=keep_values)
+        keep_values=keep_values, align_to_cohort=not args.nfip_all_years)
 
     shares = costshare.CostShare(
         ona_state_share=args.ona_state_share,

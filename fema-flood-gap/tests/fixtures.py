@@ -132,14 +132,15 @@ def _claim(row_id, date, building, contents, icc=0.0, occupancy=1,
 
 # Seven LA claims totalling $280,000; six closed with a payment.
 # c01/c02/c07 fall inside DR-4277, c04/c05 inside DR-1603, c03 three days past
-# the DR-4277 window, c06 in an undeclared year.
+# the DR-4277 window, c06 in an undeclared year inside the registrations'
+# 2005-2016 span.
 NFIP_RECORDS = [
     _claim("c01", "2016-08-13", 40000.0, 10000.0),
     _claim("c02", "2016-08-20", 20000.0, 0.0),
     _claim("c03", "2016-09-05", 30000.0, 0.0),
     _claim("c04", "2005-08-30", 60000.0, 15000.0),
     _claim("c05", "2005-09-15", 0.0, 0.0),
-    _claim("c06", "1998-06-01", 5000.0, 0.0),
+    _claim("c06", "2010-06-01", 5000.0, 0.0),        # inside the 2005-2016 span
     _claim("c07", "2016-08-14", 100000.0, 0.0, occupancy=4),   # non-residential
     _claim("c08", "2016-08-15", 70000.0, 0.0, state="TX"),
 ]

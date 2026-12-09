@@ -1172,7 +1172,10 @@ class TestPageScriptArithmetic(unittest.TestCase):
     def test_nfip_note_names_the_date_field_it_filtered_on(self):
         filtered = self.run_page("2016")
         self.assertIn("date of loss from 2016 onward", filtered["note:nfipMean"])
-        self.assertNotIn("date of loss", self.run_page()["note:nfipMean"])
+        # Unfiltered, it names the period it was aligned to rather than
+        # implying every claim on file.
+        self.assertIn("date of loss 2005\u20132016, the years the registrations cover",
+                      self.run_page()["note:nfipMean"])
 
 
 class TestYearRangeAppliesToBothSides(unittest.TestCase):
@@ -2079,3 +2082,95 @@ class TestNfipDatasetSuccession(unittest.TestCase):
         self.assertEqual(options.nfip_version, 3)
         self.assertEqual(options.ihp_version, 2)
         self.assertEqual(built.nfip.paid.total, 280000.0)
+
+
+
+class TestReviewOfTheFirstLiveGeorgiaRun(unittest.TestCase):
+    """Three defects found reviewing a live Georgia report, December 2026."""
+
+    def _claims_with(self, *extra):
+        tables = dict(fixtures.TABLES,
+                      NfipClaims=list(fixtures.NFIP_RECORDS) + list(extra))
+        return FakeClient(tables, field_types=fixtures.FIELD_TYPES)
+
+    # -- 1. "over the same period" must be true ------------------------------
+    def test_nfip_defaults_to_the_years_the_registrations_cover(self):
+        old = fixtures._claim("c90", "1985-05-01", 2000.0, 0.0)
+        options = make_options()
+        built = pipeline.build(self._claims_with(old), options)
+        self.assertEqual((options.nfip.min_year, options.nfip.max_year), (2005, 2016))
+        self.assertNotIn(1985, built.nfip.by_year)
+        self.assertEqual(built.nfip.paid.total, 280000.0)        # unchanged by c90
+        self.assertIn("the years the registrations cover", options.nfip.describe())
+
+    def test_all_years_remains_available_on_request(self):
+        old = fixtures._claim("c90", "1985-05-01", 2000.0, 0.0)
+        options = make_options(nfip_align_to_cohort=False)
+        built = pipeline.build(self._claims_with(old), options)
+        self.assertIn(1985, built.nfip.by_year)
+        self.assertEqual(built.nfip.paid.total, 282000.0)
+
+    def test_an_explicit_range_is_respected_and_only_open_ends_are_filled(self):
+        options = make_options(nfip_min_year=2010)
+        pipeline.build(make_client(), options)
+        self.assertEqual((options.nfip.min_year, options.nfip.max_year), (2010, 2016))
+
+    def test_the_cli_flag_turns_alignment_off(self):
+        from fema_flood import cli
+        args = cli.build_parser().parse_args(["report", "LA", "--nfip-all-years"])
+        self.assertFalse(cli.build_options(args, "LA").nfip.align_to_cohort)
+
+    # -- 2. an unfunded PA project is not a state share ----------------------
+    def test_a_project_with_no_federal_obligation_is_left_out(self):
+        unfunded = fixtures._pa("p20", 4277, "000-U0001-00",
+                                "(PW# 8) SHELTER - RENT, FURNITURE, & UTILITY",
+                                "B", 3_852_000.0, 0.0)
+        tables = dict(fixtures.TABLES,
+                      PublicAssistanceFundedProjectsDetails=
+                      list(fixtures.PA_PROJECTS) + [unfunded])
+        built = pipeline.build(FakeClient(tables, field_types=fixtures.FIELD_TYPES),
+                               make_options())
+        self.assertEqual(built.pa.matched.total, 6_500_000.0)    # unchanged
+        self.assertEqual(built.pa.matched.non_federal, 815_000.0)
+        self.assertEqual(len(built.pa.not_fully_obligated), 1)
+        warning = next(w for w in built.warnings if "never fully funded" in w)
+        self.assertIn("$3,852,000", warning)
+        block = json.loads(report.render(built, "json"))["public_assistance_sheltering"]
+        self.assertEqual(block["excluded_not_fully_obligated"][0]["title"],
+                         "(PW# 8) SHELTER - RENT, FURNITURE, & UTILITY")
+
+    def test_partially_funded_below_the_statutory_minimum_is_left_out_too(self):
+        partial = fixtures._pa("p21", 4277, "000-U0001-00", "Shelter operations",
+                               "B", 1_000_000.0, 400_000.0)      # 40% federal
+        tables = dict(fixtures.TABLES,
+                      PublicAssistanceFundedProjectsDetails=
+                      list(fixtures.PA_PROJECTS) + [partial])
+        built = pipeline.build(FakeClient(tables, field_types=fixtures.FIELD_TYPES),
+                               make_options())
+        self.assertEqual(built.pa.matched.non_federal, 815_000.0)
+
+    # -- 3. a COVID window must not claim flood losses -----------------------
+    def test_claims_during_a_covid_declaration_are_not_matched_to_it(self):
+        during = fixtures._claim("c91", "2021-08-30", 10000.0, 0.0)
+        options = make_options(nfip_align_to_cohort=False)
+        built = pipeline.build(self._claims_with(during), options)
+        self.assertNotIn(4528, built.nfip.by_disaster)
+        self.assertEqual(built.nfip.claims_multi_matched, 0)
+
+    # -- 4. CPI reaches back to the start of the claims history --------------
+    def test_cpi_covers_1978_onward(self):
+        for year in range(1978, 2025):
+            self.assertIn(year, cpi.CPI_U, year)
+
+
+    # -- 5. an emergency declaration duplicating a storm is not ambiguity ----
+    def test_an_em_declaration_sharing_a_storm_window_is_not_double_matched(self):
+        em = dict(fixtures.DECLARATIONS[0], id="em1", disasterNumber=3999,
+                  declarationTitle="Severe Storms and Flooding (emergency)")
+        tables = dict(fixtures.TABLES,
+                      DisasterDeclarationsSummaries=list(fixtures.DECLARATIONS) + [em])
+        built = pipeline.build(FakeClient(tables, field_types=fixtures.FIELD_TYPES),
+                               make_options())
+        self.assertEqual(built.nfip.claims_multi_matched, 0)
+        self.assertNotIn(3999, built.nfip.by_disaster)
+        self.assertEqual(built.nfip.by_disaster[4277].n, 3)       # unchanged

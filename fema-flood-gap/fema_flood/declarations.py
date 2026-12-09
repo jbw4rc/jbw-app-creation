@@ -103,9 +103,16 @@ def event_windows(declarations, buffer_days=0):
 
     A buffer helps because an NFIP date of loss is when water reached the
     building, which can sit a day or two outside the declared incident period.
+
+    Non-housing declarations get no window. A COVID-19 declaration's incident
+    period runs about three years, so every flood claim in that span matched
+    it too and inflated the "matched more than one declaration" count.
     """
+    from .pa import NON_HOUSING_INCIDENT_TYPES
     windows = []
     for entry in declarations.values():
+        if (entry.incident_type or "").strip().lower() in NON_HOUSING_INCIDENT_TYPES:
+            continue
         start, end = entry.window
         if not start:
             continue
