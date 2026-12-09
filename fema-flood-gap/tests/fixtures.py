@@ -44,7 +44,7 @@ FIELD_TYPES = {
     "PublicAssistanceApplicants": PA_APPLICANT_FIELDS,
     "DisasterDeclarationsSummaries": DECLARATION_FIELDS,
     "IndividualsAndHouseholdsProgramValidRegistrations": IHP_FIELDS,
-    "FimaNfipClaims": NFIP_FIELDS,
+    "NfipClaims": NFIP_FIELDS,
 }
 
 
@@ -156,7 +156,9 @@ CATALOG = [
     _catalog("IndividualsAndHouseholdsProgramValidRegistrations", 2, 26_000_000),
     _catalog("IndividualsAndHouseholdsProgramValidRegistrations", 1, 24_000_000,
              deprecated="2025-06-30T00:00:00.000Z"),
-    _catalog("FimaNfipClaims", 2, 2_600_000),
+    # FimaNfipClaims (v2) is retired and absent, as in the live catalog; its
+    # claims are published as NfipClaims (v3).
+    _catalog("NfipClaims", 3, 2_731_064),
     _catalog("DisasterDeclarationsSummaries", 2, 68_000),
     _catalog("IndividualAssistanceHousingRegistrantsLargeDisasters", 1, 5_000_000),
     _catalog("PublicAssistanceFundedProjectsDetails", 1, 780_000),
@@ -233,5 +235,5 @@ TABLES = {
     "PublicAssistanceApplicants": PA_APPLICANTS,
     "DisasterDeclarationsSummaries": DECLARATIONS,
     "IndividualsAndHouseholdsProgramValidRegistrations": IHP_RECORDS,
-    "FimaNfipClaims": NFIP_RECORDS,
+    "NfipClaims": NFIP_RECORDS,
 }

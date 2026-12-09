@@ -259,7 +259,7 @@ Three OpenFEMA datasets:
 | Purpose | Dataset |
 | --- | --- |
 | Household awards | `IndividualsAndHouseholdsProgramValidRegistrations` |
-| Insurance payouts | `FimaNfipClaims` |
+| Insurance payouts | `NfipClaims` (v3; replaced the retired `FimaNfipClaims` v2) |
 | Disaster names, types, incident dates | `DisasterDeclarationsSummaries` |
 | Sheltering / shelter-in-home projects | `PublicAssistanceFundedProjectsDetails`, `PublicAssistanceApplicants` |
 

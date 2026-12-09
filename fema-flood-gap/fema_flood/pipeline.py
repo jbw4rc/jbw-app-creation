@@ -311,6 +311,8 @@ class RunOptions:
         self.nfip_version = nfip_version
         self.declarations_version = declarations_version
         self.ihp_dataset = ihp_dataset or datasets.IHP_DATASET
+        # None means "whichever NFIP claims dataset the catalog lists".
+        self.nfip_dataset_requested = nfip_dataset
         self.nfip_dataset = nfip_dataset or datasets.NFIP_DATASET
         self.declarations_dataset = declarations_dataset or datasets.DECLARATIONS_DATASET
         self.skip_nfip = skip_nfip
@@ -638,6 +640,8 @@ def _resolve_versions(client, options, report):
     """Bind each dataset to a version published by OpenFEMA right now."""
     progress = client.progress
     progress("Checking the OpenFEMA dataset catalog...")
+    if not options.skip_nfip and not options.nfip_dataset_requested:
+        options.nfip_dataset = datasets.nfip_dataset_name(client)
     wanted = [
         ("ihp_version", options.ihp_dataset),
         ("nfip_version", options.nfip_dataset),
@@ -654,6 +658,16 @@ def _resolve_versions(client, options, report):
         try:
             version, entry, note = catalog.resolve(
                 client, name, requested, datasets.NAME_HINTS.get(name))
+        except catalog.NotPublished as exc:
+            # The catalog was read and the dataset is not in it: a built-in
+            # version would only 404. Sheltering is context and can be
+            # dropped; the core datasets cannot.
+            if attribute.startswith("pa_"):
+                options.pa.enabled = False
+                report.warnings.append(
+                    "%s Public Assistance sheltering was skipped." % exc)
+                continue
+            raise
         except catalog.CatalogError as exc:
             if requested is not None:
                 raise

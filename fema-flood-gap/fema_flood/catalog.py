@@ -13,6 +13,21 @@ class CatalogError(api.OpenFemaError):
     pass
 
 
+class CatalogUnavailable(CatalogError):
+    """The catalog itself could not be read, so any version is a guess."""
+
+
+class NotPublished(CatalogError):
+    """The catalog was read and does not list the dataset.
+
+    Distinct from CatalogUnavailable because the right response differs:
+    falling back to a built-in version only makes sense when the catalog could
+    not be consulted. When it was consulted and the dataset is absent, a
+    guessed version can only 404 -- which is how a retired FimaNfipClaims
+    surfaced as FEMA's HTML error page instead of a useful message.
+    """
+
+
 def _version_number(entry):
     try:
         return int(entry.get("version"))
@@ -42,6 +57,14 @@ def entries_for(client, name):
     return sorted(matches, key=_version_number, reverse=True)
 
 
+def first_published(client, names):
+    """The first of ``names`` the catalog lists, or None."""
+    for name in names:
+        if entries_for(client, name):
+            return name
+    return None
+
+
 def search(client, keyword):
     """Catalog rows whose name or title contains ``keyword``."""
     lowered = keyword.lower()
@@ -63,7 +86,7 @@ def resolve(client, name, requested=None, hint=None):
         entries = entries_for(client, name)
     except api.OpenFemaError as exc:
         if requested is None:
-            raise CatalogError(
+            raise CatalogUnavailable(
                 "could not read the OpenFEMA dataset catalog (%s), so the "
                 "version of %s is unknown. Pass an explicit version to skip "
                 "this lookup." % (exc, name))
@@ -71,7 +94,7 @@ def resolve(client, name, requested=None, hint=None):
 
     if not entries:
         suggestions = _suggest(client, name, hint)
-        raise CatalogError(
+        raise NotPublished(
             "OpenFEMA has no dataset named %r.%s" % (name, suggestions))
 
     live = [e for e in entries if not _deprecated(e)]

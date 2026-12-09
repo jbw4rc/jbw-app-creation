@@ -71,7 +71,7 @@ class TestSchemaBinding(unittest.TestCase):
         renamed = [{k.replace("amountPaidOnBuildingClaim", "netBuildingPaymentAmount")
                     .replace("amountPaidOnContentsClaim", "netContentsPaymentAmount"): v
                     for k, v in row.items()} for row in fixtures.NFIP_RECORDS]
-        tables = dict(fixtures.TABLES, FimaNfipClaims=renamed)
+        tables = dict(fixtures.TABLES, NfipClaims=renamed)
         client = FakeClient(tables, field_types={})
         resolved = datasets.nfip_schema(client, 2)
         self.assertEqual(resolved.name("buildingPaid"), "netBuildingPaymentAmount")
@@ -232,7 +232,7 @@ class TestOptions(unittest.TestCase):
 class TestClientBehaviour(unittest.TestCase):
     def test_keyset_paging_returns_every_record_exactly_once(self):
         client = make_client(page_size=2)
-        rows = list(client.records("FimaNfipClaims", 2, filter="state eq 'LA'"))
+        rows = list(client.records("NfipClaims", 3, filter="state eq 'LA'"))
         self.assertEqual(len(rows), 7)
         self.assertEqual(len({row["id"] for row in rows}), 7)
         self.assertTrue(any("id+gt" in url or "id%20gt" in url for url in client.urls))
@@ -241,8 +241,8 @@ class TestClientBehaviour(unittest.TestCase):
         keyset = make_client(page_size=2)
         offset = make_client(page_size=2, paging="skip")
         self.assertEqual(
-            sorted(r["id"] for r in keyset.records("FimaNfipClaims", 2)),
-            sorted(r["id"] for r in offset.records("FimaNfipClaims", 2)))
+            sorted(r["id"] for r in keyset.records("NfipClaims", 3)),
+            sorted(r["id"] for r in offset.records("NfipClaims", 3)))
 
     def test_falls_back_when_compound_filters_are_rejected(self):
         client = make_client(reject_compound_filters=True)
@@ -265,9 +265,9 @@ class TestClientBehaviour(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             client = make_client(cache_dir=tmp, use_cache=True)
-            first = list(client.records("FimaNfipClaims", 2, filter="state eq 'LA'"))
+            first = list(client.records("NfipClaims", 3, filter="state eq 'LA'"))
             requests_after_first = client.requests_made
-            second = list(client.records("FimaNfipClaims", 2, filter="state eq 'LA'"))
+            second = list(client.records("NfipClaims", 3, filter="state eq 'LA'"))
             self.assertEqual(first, second)
             self.assertEqual(client.requests_made, requests_after_first)
             self.assertGreater(client.cache_hits, 0)
@@ -363,7 +363,7 @@ class TestPagingSafety(unittest.TestCase):
         messages = []
         client = IgnoresCursor(fixtures.TABLES, field_types=fixtures.FIELD_TYPES,
                                page_size=3, progress=messages.append)
-        rows = list(client.records("FimaNfipClaims", 2, filter="state eq 'LA'"))
+        rows = list(client.records("NfipClaims", 3, filter="state eq 'LA'"))
         ids = [row["id"] for row in rows]
         self.assertEqual(len(ids), len(set(ids)), "rows were duplicated")
         self.assertEqual(set(ids), {c["id"] for c in fixtures.NFIP_RECORDS
@@ -506,7 +506,7 @@ class TestErrorDiagnosis(unittest.TestCase):
 
     def test_count_uses_the_odata_spelling(self):
         client = make_client()
-        client.count("FimaNfipClaims", 2, "state eq 'LA'")
+        client.count("NfipClaims", 3, "state eq 'LA'")
         self.assertTrue(any("allpages" in url for url in client.urls))
         self.assertFalse(any("inlinecount=all&" in url for url in client.urls))
 
@@ -621,7 +621,9 @@ class TestVocabulary(unittest.TestCase):
 
             def _request(self, url):
                 payload = super()._request(url)
-                if "%24top=1000" in url:
+                # Only the registration sample; the catalog also asks for
+                # $top=1000 and must still read as published.
+                if "%24top=1000" in url and "IndividualsAndHouseholds" in url:
                     for key in payload:
                         if key != "metadata":
                             payload[key] = []
@@ -685,7 +687,7 @@ class TestNumericIdPaging(unittest.TestCase):
     def _numeric_tables(self):
         claims = [dict(row, id=1000 + index)
                   for index, row in enumerate(fixtures.NFIP_RECORDS)]
-        return dict(fixtures.TABLES, FimaNfipClaims=claims)
+        return dict(fixtures.TABLES, NfipClaims=claims)
 
     def test_numeric_ids_page_unquoted(self):
         class StrictNumericId(FakeClient):
@@ -699,7 +701,7 @@ class TestNumericIdPaging(unittest.TestCase):
 
         client = StrictNumericId(self._numeric_tables(),
                                  field_types=fixtures.FIELD_TYPES, page_size=2)
-        rows = list(client.records("FimaNfipClaims", 2, filter="state eq 'LA'"))
+        rows = list(client.records("NfipClaims", 3, filter="state eq 'LA'"))
         self.assertEqual(len(rows), 7)
         self.assertEqual(len({r["id"] for r in rows}), 7)
 
@@ -717,7 +719,7 @@ class TestNumericIdPaging(unittest.TestCase):
         client = StrictTextId(self._numeric_tables(),
                               field_types=fixtures.FIELD_TYPES, page_size=2,
                               progress=messages.append)
-        rows = list(client.records("FimaNfipClaims", 2, filter="state eq 'LA'"))
+        rows = list(client.records("NfipClaims", 3, filter="state eq 'LA'"))
         self.assertEqual(len(rows), 7)
         self.assertEqual(len({r["id"] for r in rows}), 7)
         self.assertTrue(any("quoted literal" in m for m in messages))
@@ -806,7 +808,7 @@ class TestTransientNetworkFailures(unittest.TestCase):
 
         class Flaky(FakeClient):
             def _request(self, url):
-                if "FimaNfipClaims" in url and state["failures"]:
+                if "NfipClaims" in url and state["failures"]:
                     state["failures"] -= 1
                     raise http.client.IncompleteRead(b"partial")
                 return super()._request(url)
@@ -816,7 +818,7 @@ class TestTransientNetworkFailures(unittest.TestCase):
                        page_size=3, max_retries=4, progress=messages.append)
         client.timeout = 0
         with unittest.mock.patch("time.sleep"):
-            rows = list(client.records("FimaNfipClaims", 2, filter="state eq 'LA'"))
+            rows = list(client.records("NfipClaims", 3, filter="state eq 'LA'"))
         self.assertEqual(len(rows), 7)
         self.assertTrue(any("retry" in m for m in messages))
 
@@ -849,7 +851,7 @@ class TestTransientNetworkFailures(unittest.TestCase):
         client = TooBig(fixtures.TABLES, field_types=fixtures.FIELD_TYPES,
                         page_size=4000, max_retries=2, progress=messages.append)
         with unittest.mock.patch("time.sleep"):
-            rows = list(client.records("FimaNfipClaims", 2, filter="state eq 'LA'"))
+            rows = list(client.records("NfipClaims", 3, filter="state eq 'LA'"))
         self.assertEqual(len(rows), 7)
         self.assertTrue(any("rows per request" in m for m in messages))
 
@@ -875,13 +877,13 @@ class TestTransientNetworkFailures(unittest.TestCase):
                                     use_cache=True)
             with unittest.mock.patch("time.sleep"):
                 with self.assertRaises(api_mod.OpenFemaError):
-                    list(first.records("FimaNfipClaims", 2, filter="state eq 'LA'"))
+                    list(first.records("NfipClaims", 3, filter="state eq 'LA'"))
 
             # A fresh run replays the completed pages from cache and only asks
             # the server for what it never received.
             second = FakeClient(fixtures.TABLES, field_types=fixtures.FIELD_TYPES,
                                 page_size=2, cache_dir=tmp, use_cache=True)
-            rows = list(second.records("FimaNfipClaims", 2, filter="state eq 'LA'"))
+            rows = list(second.records("NfipClaims", 3, filter="state eq 'LA'"))
             self.assertEqual(len(rows), 7)
             self.assertGreaterEqual(second.cache_hits, 2)
 
@@ -1796,7 +1798,7 @@ class TestDatasetsWithoutAnIdField(unittest.TestCase):
 
     def test_count_sends_no_select_at_all(self):
         client = make_client()
-        client.count("FimaNfipClaims", 2, "state eq 'LA'")
+        client.count("NfipClaims", 3, "state eq 'LA'")
         counting = [u for u in client.urls if "inlinecount" in u]
         self.assertTrue(counting)
         for url in counting:
@@ -2003,3 +2005,77 @@ class TestNonFederalBasisIsAnAssumption(unittest.TestCase):
         self.assertFalse(any("federal-side figure" in w for w in built.warnings))
         self.assertAlmostEqual(built.pa.matched.non_federal / built.pa.matched.total,
                                0.1254, places=3)
+
+
+
+class TestNfipDatasetSuccession(unittest.TestCase):
+    """FEMA retired FimaNfipClaims for NfipClaims; the tool must follow.
+
+    A live Georgia run in December 2026 failed with FEMA's HTML 404 page
+    ("FEMA.gov may be experiencing technical difficulties"): the catalog no
+    longer listed FimaNfipClaims, so the tool fell back to a built-in v2 of a
+    dataset that no longer existed.
+    """
+
+    def _with_catalog(self, catalog_rows, extra_tables=None):
+        tables = dict(fixtures.TABLES, DataSets=catalog_rows, **(extra_tables or {}))
+        types = dict(fixtures.FIELD_TYPES)
+        types["FimaNfipClaims"] = fixtures.NFIP_FIELDS
+        return FakeClient(tables, field_types=types)
+
+    def test_the_live_name_is_used(self):
+        client = make_client()
+        options = make_options()
+        built = pipeline.build(client, options)
+        self.assertEqual(options.nfip_dataset, "NfipClaims")
+        self.assertEqual(options.nfip_version, 3)
+        self.assertTrue(any("/v3/NfipClaims" in u for u in client.urls))
+        self.assertFalse(any("FimaNfipClaims" in u for u in client.urls))
+        self.assertEqual(built.nfip.paid.total, 280000.0)
+
+    def test_the_legacy_name_is_used_where_it_is_the_one_listed(self):
+        legacy = [dict(r, name="FimaNfipClaims", version=2, id="legacy")
+                  if r["name"] == "NfipClaims" else r for r in fixtures.CATALOG]
+        client = self._with_catalog(legacy, {"FimaNfipClaims": fixtures.NFIP_RECORDS})
+        options = make_options()
+        built = pipeline.build(client, options)
+        self.assertEqual(options.nfip_dataset, "FimaNfipClaims")
+        self.assertEqual(built.nfip.paid.total, 280000.0)
+
+    def test_an_explicit_dataset_name_is_honoured(self):
+        legacy_too = list(fixtures.CATALOG) + [
+            dict(fixtures.CATALOG[0], name="FimaNfipClaims", version=2, id="legacy")]
+        client = self._with_catalog(legacy_too, {"FimaNfipClaims": fixtures.NFIP_RECORDS})
+        options = make_options()
+        # make_options routes nfip_* to NfipOptions, so set the run option directly.
+        options.nfip_dataset = options.nfip_dataset_requested = "FimaNfipClaims"
+        pipeline.build(client, options)
+        self.assertEqual(options.nfip_dataset, "FimaNfipClaims")
+
+    def test_no_version_is_guessed_for_a_dataset_the_catalog_omits(self):
+        """A readable catalog without the dataset must fail clearly, not 404."""
+        no_nfip = [r for r in fixtures.CATALOG if "Nfip" not in r["name"]]
+        client = self._with_catalog(no_nfip)
+        with self.assertRaises(catalog.NotPublished) as caught:
+            pipeline.build(client, make_options())
+        self.assertIn("no dataset named 'NfipClaims'", str(caught.exception))
+        self.assertFalse(any("/v3/NfipClaims?" in u and "inlinecount" in u
+                             for u in client.urls))
+
+    def test_an_unlisted_pa_dataset_drops_the_block_not_the_report(self):
+        no_pa = [r for r in fixtures.CATALOG if "PublicAssistance" not in r["name"]]
+        built = pipeline.build(self._with_catalog(no_pa), make_options())
+        self.assertIsNone(built.pa)
+        self.assertEqual(built.ihp.statewide.ihp.total, 19000.0)
+        self.assertTrue(any("Public Assistance sheltering was skipped" in w
+                            for w in built.warnings))
+
+    def test_an_unreadable_catalog_still_falls_back_to_built_in_versions(self):
+        tables = {k: v for k, v in fixtures.TABLES.items() if k != "DataSets"}
+        options = make_options()
+        built = pipeline.build(FakeClient(tables, field_types=fixtures.FIELD_TYPES),
+                               options)
+        self.assertEqual(options.nfip_dataset, "NfipClaims")
+        self.assertEqual(options.nfip_version, 3)
+        self.assertEqual(options.ihp_version, 2)
+        self.assertEqual(built.nfip.paid.total, 280000.0)

@@ -86,9 +86,10 @@ def _add_dataset_args(parser):
     target.add_argument("--ihp-dataset", default=datasets.IHP_DATASET,
                         help="OpenFEMA dataset name for household awards "
                              "(default: %(default)s)")
-    target.add_argument("--nfip-dataset", default=datasets.NFIP_DATASET,
-                        help="OpenFEMA dataset name for NFIP claims "
-                             "(default: %(default)s)")
+    target.add_argument("--nfip-dataset", default=None,
+                        help="OpenFEMA dataset name for NFIP claims (default: "
+                             "the first of %s the catalog lists)"
+                             % ", ".join(datasets.NFIP_DATASET_CANDIDATES))
     target.add_argument("--declarations-dataset", default=datasets.DECLARATIONS_DATASET,
                         help="OpenFEMA dataset name for declarations "
                              "(default: %(default)s)")
@@ -385,7 +386,8 @@ def cmd_schema(args):
     client = make_client(args)
     targets = [
         ("IHP", datasets.ihp_schema, args.ihp_dataset, args.ihp_version),
-        ("NFIP claims", datasets.nfip_schema, args.nfip_dataset, args.nfip_version),
+        ("NFIP claims", datasets.nfip_schema,
+         datasets.nfip_dataset_name(client, args.nfip_dataset), args.nfip_version),
         ("Declarations", datasets.declaration_schema, args.declarations_dataset,
          args.declarations_version),
     ]
