@@ -112,10 +112,10 @@ export const SEEDED_BAE: Record<string, BaeInfo> = {
     "note": "Taxpayer-MLE Used ( Jonathan Kuminga )"
   },
   "NOP": {
-    "initial": 4845052,
+    "initial": 5477000,
     "used": 0,
-    "space": 4845052,
-    "note": "BAE Limit (Reduced by apron room)"
+    "space": 5477000,
+    "note": "BAE Limit"
   },
   "NYK": {
     "initial": 0,
