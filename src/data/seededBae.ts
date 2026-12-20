@@ -166,9 +166,9 @@ export const SEEDED_BAE: Record<string, BaeInfo> = {
     "note": "BAE Limit"
   },
   "TOR": {
-    "initial": 1227903,
+    "initial": 783118,
     "used": 0,
-    "space": 1227903,
+    "space": 783118,
     "note": "BAE Limit (Reduced by apron room)"
   },
   "UTA": {
