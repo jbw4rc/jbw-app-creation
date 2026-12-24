@@ -70,9 +70,9 @@ export const SEEDED_BAE: Record<string, BaeInfo> = {
     "note": "Cap Room Used ( Tari Eason )"
   },
   "IND": {
-    "initial": 2235068,
+    "initial": 644352,
     "used": 0,
-    "space": 2235068,
+    "space": 644352,
     "note": "BAE Limit (Reduced by apron room)"
   },
   "LAC": {
