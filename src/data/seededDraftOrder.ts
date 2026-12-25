@@ -15,7 +15,7 @@ export interface DraftOrderSeed {
 
 export const SEEDED_DRAFT_ORDER: DraftOrderSeed = {
   "season": "2027",
-  "asOf": "2026-12-24T18:24:06.335Z",
+  "asOf": "2026-12-25T18:25:44.814Z",
   "source": "Tankathon (projected)",
   "order": {
     "SAC": 1,
